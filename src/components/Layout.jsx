@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
-import { getUser, logout, isManager, isOwner, estaVendoComo, getDono, voltarParaMim, atualizarUsuario, sincronizarFoto } from "../auth.js";
+import { getUser, getToken, logout, isManager, isOwner, estaVendoComo, getDono, voltarParaMim, atualizarUsuario, sincronizarFoto } from "../auth.js";
 import { getAgenda, enviarMinhaFoto, removerMinhaFoto } from "../api.js";
 import { getTema, alternarTema } from "../theme.js";
 import BaixarApp from "./BaixarApp.jsx";
@@ -267,7 +267,7 @@ function PerfilModal({ user, onClose, onLogout, onFoto }) {
       const API = import.meta.env.VITE_API_URL || "https://api.laautomoveis.com.br";
       const res = await fetch(`${API}/api/admin/trocar-senha`, {
         method:"POST",
-        headers:{"Content-Type":"application/json","Authorization":`Bearer ${localStorage.getItem("la_token")}`},
+        headers:{"Content-Type":"application/json","Authorization":`Bearer ${getToken()}`},
         body: JSON.stringify({ senha_atual: senhaAtual, senha_nova: senhaNova }),
       });
       if (res.ok) {
