@@ -1934,3 +1934,12 @@ a:focus-visible,.nav-item:focus-visible,.bnav-btn:focus-visible,input:focus-visi
   .rot-lead .rot-acoes>.btn-icon{position:absolute;top:8px;right:8px;width:32px;height:32px;min-height:32px;margin:0}
   .rot-lead .rot-lead-nome{padding-right:36px}
 }
+
+/* 2026-11-29 (Felipe): entrar com Face ID ou digital (login e Meu perfil) */
+.login-passkey{width:100%;min-height:48px;margin-top:10px;font-size:15px}
+.passkey-perfil{display:flex;flex-direction:column;gap:10px;padding-bottom:18px;margin-bottom:18px;border-bottom:1px solid var(--border)}
+.passkey-titulo{font-size:15px;font-weight:600;color:var(--fg)}
+.passkey-linha{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.passkey-nome{font-size:14px;color:var(--fg)}
+.passkey-data{font-size:12px;color:var(--muted);margin-top:2px}
+.passkey-msg{font-size:13px}

@@ -61,3 +61,7 @@ Claude cannot log into this admin panel — typing any password (even the shared
 - `public/sw.js` só cuida de push e do toque no aviso (sem `fetch`, sem cache). Aviso com link antigo `/admin/...` é convertido pra raiz.
 - `src/lib/avisos.js` + `components/Avisos.jsx` (menu e faixa) + `components/PrimeiraVez.jsx` (baixar app, ativar avisos, ajustar aparelho; marca `la_primeira_vez_v1`). Backend: `src/lib/push.js` e `/api/push/*`.
 - Sair do painel desliga o aparelho daquele usuário (`/api/push/sair`).
+
+## Entrar com Face ID ou digital (2026-11-29)
+
+- `src/lib/passkey.js` + `components/PasskeyPerfil.jsx` (Meu perfil) + botão no `Login.jsx`, só quando o aparelho suporta. Some em "Ver como". Teste: autenticador virtual do Chrome contra backend local (`PASSKEY_ORIGEM=http://localhost:5199`).

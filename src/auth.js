@@ -35,6 +35,22 @@ export async function login(usuario, senha, persist = false) {
   }
 }
 
+// Entrada por Face ID ou digital: o aparelho já confirmou a pessoa (src/lib/passkey.js); aqui só fecha com o servidor.
+export async function entrarComPasskey(resposta, persist = false) {
+  try {
+    const res = await fetch(`${API}/api/admin/passkey/entrar`, {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({ resposta }),
+    });
+    const data = await res.json();
+    if (!res.ok) return { ok:false, erro: data.error || "Não deu para entrar. Use a senha." };
+    saveSession(data.token, data.user, persist);
+    return { ok:true, user:data.user };
+  } catch(_) {
+    return { ok:false, erro:"Não foi possível conectar ao servidor. Tente novamente." };
+  }
+}
+
 export function logout() {
   esquecerTudo();
   localStorage.removeItem(TOKEN_KEY);

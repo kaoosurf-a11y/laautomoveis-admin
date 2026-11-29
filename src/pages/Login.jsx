@@ -1,7 +1,8 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { login } from "../auth.js";
 import { getTema, alternarTema } from "../theme.js";
+import { suportaPasskey, nomePasskey, iconePasskey, entrarPasskey } from "../lib/passkey.js";
 import BaixarApp from "../components/BaixarApp.jsx";
 
 export default function Login() {
@@ -16,7 +17,10 @@ export default function Login() {
   const [erro,     setErro]     = useState("");
   const [loading,  setLoading]  = useState(false);
   const [tema,     setTema]     = useState(getTema);
+  const [passkey,  setPasskey]  = useState(false); // o aparelho tem Face ID, digital ou Windows Hello
+  const [lendo,    setLendo]    = useState(false);
   const navigate = useNavigate();
+  useEffect(() => { suportaPasskey().then(setPasskey); }, []);
 
   async function handleLogin(e) {
     e?.preventDefault();
@@ -26,8 +30,17 @@ export default function Login() {
     const r = await login(usuario, senha, manter);
     setLoading(false);
     if (!r.ok) { setErro(r.erro || "E-mail ou senha incorretos"); return; }
-    navigate(r.user.role === "vendedor" ? "/crm" : "/dashboard", { replace:true });
+    abrirPainel(r.user);
   }
+  async function handlePasskey() {
+    setErro(""); setLendo(true);
+    try { localStorage.setItem("la_manter", manter ? "1" : "0"); } catch {}
+    const r = await entrarPasskey(manter);
+    setLendo(false);
+    if (!r.ok) { setErro(r.erro); return; }
+    abrirPainel(r.user);
+  }
+  function abrirPainel(user) { navigate(user.role === "vendedor" ? "/crm" : "/dashboard", { replace:true }); }
 
   return (
     <div className="login-page">
@@ -101,7 +114,7 @@ export default function Login() {
         </button>
 
         {/* botão entrar */}
-        <button className="login-btn" onClick={handleLogin} disabled={loading}>
+        <button className="login-btn" onClick={handleLogin} disabled={loading || lendo}>
           {loading
             ? <span style={{display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>
                 <span className="spinner"/>Entrando...
@@ -109,6 +122,12 @@ export default function Login() {
             : "Entrar"
           }
         </button>
+
+        {passkey && (
+          <button type="button" className="btn btn-ghost login-passkey" onClick={handlePasskey} disabled={loading || lendo}>
+            {lendo ? <span className="spinner"/> : <i className={`ti ti-${iconePasskey()}`}/>} Entrar com {nomePasskey()}
+          </button>
+        )}
 
         {/* esqueci senha */}
         <button onClick={()=>window.open("https://wa.me/5549988589357?text=Preciso+redefinir+minha+senha+do+painel","_blank")}

@@ -298,6 +298,12 @@ export async function uploadFotoCampanha(file) {
 }
 
 // 2026-10-18 (Felipe): foto de perfil do próprio usuário (Meu perfil). O backend recorta em 400px.
+// Entrada por Face ID ou digital (Meu perfil)
+export const passkeyOpcoesAtivar = ()  => req("/api/admin/passkey/ativar/opcoes",{method:"POST"});
+export const passkeyAtivar       = (r) => req("/api/admin/passkey/ativar",{method:"POST",body:JSON.stringify({resposta:r})});
+export const passkeyAparelhos    = ()  => req("/api/admin/passkey/aparelhos");
+export const passkeyRemover      = (id)=> req(`/api/admin/passkey/aparelhos/${id}`,{method:"DELETE"});
+
 export async function enviarMinhaFoto(file) {
   const headers = { ...authHeaders() };
   delete headers["Content-Type"];

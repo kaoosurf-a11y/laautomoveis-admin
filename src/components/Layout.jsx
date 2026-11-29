@@ -5,6 +5,7 @@ import { getAgenda, enviarMinhaFoto, removerMinhaFoto } from "../api.js";
 import { getTema, alternarTema } from "../theme.js";
 import BaixarApp from "./BaixarApp.jsx";
 import Avisos from "./Avisos.jsx";
+import PasskeyPerfil from "./PasskeyPerfil.jsx";
 import PrimeiraVez from "./PrimeiraVez.jsx";
 import { sincronizarAvisos, desligarAvisosDoAparelho } from "../lib/avisos.js";
 
@@ -313,6 +314,9 @@ function PerfilModal({ user, onClose, onLogout, onFoto }) {
             {msgFoto&&<div style={{fontSize:12,marginTop:6,color:msgFoto.tipo==="erro"?"var(--danger)":"var(--success)"}}>{msgFoto.texto}</div>}
           </div>
         </div>
+
+        {/* Em "Ver como" não aparece: seria criar acesso fixo na conta de outra pessoa. */}
+        {!estaVendoComo() && <PasskeyPerfil/>}
 
         {/* Trocar senha */}
         <div style={{fontSize:13,fontWeight:600,color:"var(--muted)",marginBottom:14,textTransform:"uppercase",letterSpacing:"0.07em"}}>Trocar senha</div>
