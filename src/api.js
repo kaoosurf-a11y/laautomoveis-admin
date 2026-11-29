@@ -1,9 +1,11 @@
-import { authHeaders, getUser } from "./auth.js";
+import { authHeaders, getToken, getUser, sessaoVencida } from "./auth.js";
 import { lembrar } from "./memoria.js";
 const API = import.meta.env.VITE_API_URL || "https://api.laautomoveis.com.br";
 
 async function req(path, opts={}) {
+  const tokenUsado = getToken();
   const res = await fetch(`${API}${path}`, { ...opts, headers:{...authHeaders(),...(opts.headers||{})} });
+  if (res.status === 401) sessaoVencida(tokenUsado);
   if (!res.ok) {
     // Antes descartava o corpo da resposta (erro virava só "409"/"500" sem
     // explicação nenhuma pro usuário) — agora o texto real do backend

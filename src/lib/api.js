@@ -1,4 +1,4 @@
-import { getToken, logout } from "../auth.js";
+import { getToken, sessaoVencida } from "../auth.js";
 import { lembrar } from "../memoria.js";
 
 const BASE = import.meta.env.VITE_API_URL || "https://api.laautomoveis.com.br";
@@ -14,14 +14,14 @@ function headers(isFormData = false) {
 }
 
 async function req(method, path, body, isFormData = false) {
+  const tokenUsado = getToken();
   const res = await fetch(`${BASE}${path}`, {
     method,
     headers: headers(isFormData),
     body: body ? (isFormData ? body : JSON.stringify(body)) : undefined,
   });
   if (res.status === 401) {
-    logout();
-    window.location.href = "/";
+    sessaoVencida(tokenUsado);
     return;
   }
   const data = await res.json();

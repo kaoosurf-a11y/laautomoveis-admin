@@ -92,6 +92,14 @@ export async function sincronizarFoto() {
     return atualizarUsuario({ foto_url: admin.foto_url || null });
   } catch { return null; }
 }
+// 2026-11-29 (Felipe: Alex não conseguia acessar): token vencido (7 dias) ou inválido volta pro login em
+// qualquer tela. Só age se o token recusado ainda é o atual (quem já entrou de novo não é derrubado).
+// Em "Ver como" (2h) volta pro usuário do dono em vez de sair.
+export function sessaoVencida(tokenUsado) {
+  if (!tokenUsado || tokenUsado !== getToken()) return;
+  if (!estaVendoComo() || !voltarParaMim()) logout();
+  window.location.href = "/";
+}
 export function getToken()   { return store().getItem(TOKEN_KEY); }
 export function getUser()    { try { return JSON.parse(store().getItem(USER_KEY)||""); } catch { return null; } }
 export function isLoggedIn() { return !!getToken() && !!getUser(); }
