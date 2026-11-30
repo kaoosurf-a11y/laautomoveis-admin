@@ -81,6 +81,13 @@ function AdminMasterOnly({ children }) {
   return <ComTela>{children}</ComTela>;
 }
 
+// 2026-11-30 (Felipe: "quando ele deixa salvo deve abrir direto na próxima vez"): quem já está conectado e abre
+// em /login (favorito, aba salva) vai direto pro painel. São componentes porque o App não redesenha a cada
+// navegação: com a conta feita nele, "/" e "/login" ficariam mandando um pro outro depois do login.
+const telaInicial = () => isManager() ? "/dashboard" : "/crm";
+function Inicio()        { return <Navigate to={isLoggedIn() ? telaInicial() : "/login"} replace />; }
+function EntrarOuAbrir() { return isLoggedIn() ? <Navigate to={telaInicial()} replace /> : <Login />; }
+
 export default function App() {
   useEffect(() => {
     const ocioso = window.requestIdleCallback || (fn => setTimeout(fn, 1500));
@@ -93,8 +100,8 @@ export default function App() {
         das <Routes> pra ficar disponível em qualquer página, montado uma vez só. */}
     <DialogHost/>
     <Routes>
-      <Route path="/login" element={<Login />} />
-      <Route path="/" element={isLoggedIn() ? (isManager() ? <Navigate to="/dashboard" replace /> : <Navigate to="/crm" replace />) : <Navigate to="/login" replace />} />
+      <Route path="/login" element={<EntrarOuAbrir />} />
+      <Route path="/" element={<Inicio />} />
       <Route path="/dashboard" element={<OwnerOnly><Dashboard /></OwnerOnly>} />
       <Route path="/mensal"    element={<AdminMasterOnly><Mensal /></AdminMasterOnly>} />
       <Route path="/site"      element={<AdminMasterOnly><SiteMapa /></AdminMasterOnly>} />
