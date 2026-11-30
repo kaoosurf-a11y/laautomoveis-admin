@@ -25,7 +25,7 @@ function desenhar() {
     </BrowserRouter>
   );
 }
-// Acesso vencido com "Manter conectado": renova antes de abrir (src/auth.js). Nos outros casos abre na hora.
+// Acesso vencido: renova antes de abrir (src/auth.js). Nos outros casos abre na hora.
 let espera = null;
 try { espera = renovarSePrecisa(); } catch {}
 if (espera) espera.finally(desenhar); else desenhar();

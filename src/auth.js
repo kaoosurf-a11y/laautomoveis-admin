@@ -24,7 +24,7 @@ export async function login(usuario, senha, persist = false) {
   try {
     const res = await fetch(`${API}/api/admin/login`, {
       method:"POST", headers:{"Content-Type":"application/json"},
-      body: JSON.stringify({ usuario: u, senha, manter: persist }),
+      body: JSON.stringify({ usuario: u, senha }),
     });
     const data = await res.json();
     if (!res.ok) return { ok:false, erro: data.error || "E-mail ou senha incorretos" };
@@ -40,7 +40,7 @@ export async function entrarComPasskey(resposta, persist = false) {
   try {
     const res = await fetch(`${API}/api/admin/passkey/entrar`, {
       method:"POST", headers:{"Content-Type":"application/json"},
-      body: JSON.stringify({ resposta, manter: persist }),
+      body: JSON.stringify({ resposta }),
     });
     const data = await res.json();
     if (!res.ok) return { ok:false, erro: data.error || "Não deu para entrar. Use a senha." };
@@ -51,24 +51,39 @@ export async function entrarComPasskey(resposta, persist = false) {
   }
 }
 
-// 2026-11-30 (Felipe: login salvo abre direto): com "Manter conectado" o acesso se renova ao abrir o painel
-// (no máximo 1 vez por dia; vencido, até 30 dias). Em "Ver como" não mexe. Devolve uma promessa que main.jsx
-// espera só quando o token já venceu; se não renovar, o painel segue como antes (volta pro login).
+// 2026-11-30 (Felipe: "não quero que expire o acesso"): o acesso se renova sozinho, sem pedir senha. Ao abrir o
+// painel (1 vez por dia) e quando o servidor recusa um token vencido. Só sai se o servidor negar a renovação
+// (conta desativada ou senha trocada). "Ver como" não renova.
 function dadosToken() {
   try { return JSON.parse(atob(getToken().split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); } catch { return null; }
 }
+// Resultado: "ok" (token novo guardado), "negado" (tem que entrar de novo) ou "falhou" (rede ou servidor fora).
+let renovando = null;
+function renovar() {
+  if (renovando) return renovando;
+  const usado = getToken();
+  renovando = fetch(`${API}/api/admin/renovar`, { method:"POST", headers: authHeaders(), signal: AbortSignal.timeout?.(8000) })
+    .then(async r => {
+      if (!r.ok) return r.status >= 500 || r.status === 429 ? "falhou" : "negado";
+      const d = await r.json();
+      if (!d?.token) return "falhou";
+      if (getToken() === usado && !estaVendoComo()) {
+        store().setItem(TOKEN_KEY, d.token);
+        store().setItem(USER_KEY, JSON.stringify(d.user));
+      }
+      return "ok";
+    })
+    .catch(() => "falhou")
+    .finally(() => { renovando = null; });
+  return renovando;
+}
+// Chamado ao abrir. Devolve promessa só quando o token já venceu (main.jsx espera por ela antes de desenhar).
 export function renovarSePrecisa() {
   const p = dadosToken(), agora = Date.now() / 1000;
-  if (localStorage.getItem(PERSIST_KEY) !== "1" || p?.m !== 1 || estaVendoComo()) return null;
+  if (!p || p.ator || !isLoggedIn() || estaVendoComo()) return null;
   const vencido = agora > p.exp;
   if (!vencido && agora - p.iat < 86400) return null;
-  const usado = getToken();
-  const pedido = fetch(`${API}/api/admin/renovar`, { method:"POST", headers: authHeaders(), signal: AbortSignal.timeout?.(6000) })
-    .then(async r => {
-      if (!r.ok) return;
-      const d = await r.json();
-      if (d?.token && getToken() === usado && !estaVendoComo()) saveSession(d.token, d.user, true);
-    }).catch(() => {});
+  const pedido = renovar();
   return vencido ? pedido : null;
 }
 
@@ -132,8 +147,21 @@ export async function sincronizarFoto() {
 // 2026-11-29 (Felipe: Alex não conseguia acessar): token vencido (7 dias) ou inválido volta pro login em
 // qualquer tela. Só age se o token recusado ainda é o atual (quem já entrou de novo não é derrubado).
 // Em "Ver como" (2h) volta pro usuário do dono em vez de sair.
-export function sessaoVencida(tokenUsado) {
+export async function sessaoVencida(tokenUsado) {
   if (!tokenUsado || tokenUsado !== getToken()) return;
+  if (!estaVendoComo()) {
+    const vencido = Date.now() / 1000 > (dadosToken()?.exp || 0);
+    const r = await renovar();
+    if (r === "falhou") return;                 // rede ou servidor fora: não derruba, tenta no próximo pedido
+    if (r === "ok") {
+      // Recarrega só se o token tinha mesmo vencido (401 de outra coisa, como senha atual errada, não recarrega)
+      // e no máximo 1 vez por minuto.
+      let ultimo = 0; try { ultimo = Number(sessionStorage.getItem("la_renovou")) || 0; sessionStorage.setItem("la_renovou", Date.now()); } catch {}
+      if (vencido && Date.now() - ultimo > 60000) window.location.reload();
+      return;
+    }
+    if (tokenUsado !== getToken()) return;
+  }
   if (!estaVendoComo() || !voltarParaMim()) logout();
   window.location.href = "/";
 }
