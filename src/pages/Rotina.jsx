@@ -153,7 +153,7 @@ function LinhaCliente({ l, inbox, sub, subTom, feito, onAcao, celular, onCelular
           {/* 2026-11-19e (Felipe): etiqueta de quem voltou (ja atendido, escreveu de novo e esta sem resposta). */}
           {l.situacao === "voltou" && <span className="badge badge-warning" title="Você já atendeu, ele escreveu de novo e está sem resposta">voltou</span>}
           {l.temperatura === "quente" && <span className="badge badge-danger">quente</span>}
-          {feito && <i className="ti ti-circle-check rot-ok" aria-label="Você já tocou neste cliente hoje" />}
+          {feito && <i className="ti ti-circle-check rot-ok" aria-label="Você já fez algo neste cliente hoje" />}
         </div>
         <div className="rot-lead-sub">{l.veiculo || "ainda não escolheu o carro"}</div>
         {/* 2026-11-23 (Felipe): ver o numero inteiro pra chamar pelo proprio telefone (nao conta como ligacao). */}
@@ -277,7 +277,12 @@ function FeitoHoje({ v, jogo, pontos }) {
 // Corpo do vendedor: o mesmo pro vendedor (a tela dele) e pro gerente (ao abrir a linha).
 function Tarefas({ v, inbox, jogo, onAcao, onCelular, parado }) {
   const lista = esperando(v);
-  const tocados = new Set(jogo.missoes.filter(m => m.missao === "mensagem" || m.missao === "ligar").map(m => m.id));
+  // 2026-11-30 (Felipe: "deve funcionar igual pra todos os vendedores"): o verde vale pra toda missao do dia no cliente
+  // (respondeu, voltou, mensagem, ligacao, cartao movido, seu WhatsApp, visita), nao so pra "mensagem".
+  const tocados = new Set(jogo.missoes.map(m => m.id));
+  // Em Responder agora so fica verde o que ele fez DEPOIS que o cliente comecou a esperar (quem escreveu de novo
+  // depois da resposta continua pendente).
+  const feitoDepois = (l) => jogo.missoes.some(m => m.id === l.id && l.passado_em && new Date(m.em) >= new Date(l.passado_em));
   const visitas = [...v.visitas, ...v.confirmar];
   return (
     <div className="rot-corpo">
@@ -286,7 +291,7 @@ function Tarefas({ v, inbox, jogo, onAcao, onCelular, parado }) {
         <h3 className="rot-sec"><span className="rot-dot rot-danger" />Responder agora<span className="rot-num">{lista.length}</span></h3>
         <Lista itens={lista} render={l => (
           <LinhaCliente key={l.id} l={l} inbox={inbox} sub={subEspera(l)}
-            subTom={tomEspera(l.espera_min)} feito={tocados.has(l.id)} onAcao={onAcao} celular onCelular={onCelular} />)} />
+            subTom={tomEspera(l.espera_min)} feito={feitoDepois(l)} onAcao={onAcao} celular onCelular={onCelular} />)} />
       </>}
 
       {/* 2026-11-25 (Felipe): cartao que o vendedor ainda nao levou pra uma coluna, 1 dia de expediente depois da passagem. */}
@@ -538,6 +543,24 @@ export default function Rotina() {
       .finally(() => setCarregando(false));
   }, [loja]);
   useEffect(() => { carregar(); }, [carregar]);
+  // 2026-11-30 (Felipe): quem responde no Chatwoot (outra aba) e volta pro painel ve o ponto e o verde sem tocar em
+  // Atualizar. So ao voltar pra tela (nada de ficar checando), no maximo 1 vez a cada 20s e nunca com janela aberta.
+  const ultima = useRef(Date.now());
+  useEffect(() => {
+    let t = null;
+    const voltou = () => {
+      if (document.hidden || t || Date.now() - ultima.current < 20000) return;
+      t = setTimeout(() => {
+        t = null;
+        if (document.hidden || document.querySelector(".modal-overlay")) return;
+        ultima.current = Date.now();
+        getRotina(null, isOwner() && loja !== "todas" ? loja : null).then(setDados).catch(() => {});
+      }, 2000);
+    };
+    document.addEventListener("visibilitychange", voltou);
+    window.addEventListener("focus", voltou);
+    return () => { clearTimeout(t); document.removeEventListener("visibilitychange", voltou); window.removeEventListener("focus", voltou); };
+  }, [loja]);
 
   const meu = souVendedor ? dados?.lojas.flatMap(l => l.vendedores.map(v => [v, l]))[0] : null;
   return (
