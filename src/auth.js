@@ -24,7 +24,7 @@ export async function login(usuario, senha, persist = false) {
   try {
     const res = await fetch(`${API}/api/admin/login`, {
       method:"POST", headers:{"Content-Type":"application/json"},
-      body: JSON.stringify({ usuario: u, senha }),
+      body: JSON.stringify({ usuario: u, senha, manter: persist }),
     });
     const data = await res.json();
     if (!res.ok) return { ok:false, erro: data.error || "E-mail ou senha incorretos" };
@@ -40,7 +40,7 @@ export async function entrarComPasskey(resposta, persist = false) {
   try {
     const res = await fetch(`${API}/api/admin/passkey/entrar`, {
       method:"POST", headers:{"Content-Type":"application/json"},
-      body: JSON.stringify({ resposta }),
+      body: JSON.stringify({ resposta, manter: persist }),
     });
     const data = await res.json();
     if (!res.ok) return { ok:false, erro: data.error || "Não deu para entrar. Use a senha." };
@@ -49,6 +49,27 @@ export async function entrarComPasskey(resposta, persist = false) {
   } catch(_) {
     return { ok:false, erro:"Não foi possível conectar ao servidor. Tente novamente." };
   }
+}
+
+// 2026-11-30 (Felipe: login salvo abre direto): com "Manter conectado" o acesso se renova ao abrir o painel
+// (no máximo 1 vez por dia; vencido, até 30 dias). Em "Ver como" não mexe. Devolve uma promessa que main.jsx
+// espera só quando o token já venceu; se não renovar, o painel segue como antes (volta pro login).
+function dadosToken() {
+  try { return JSON.parse(atob(getToken().split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); } catch { return null; }
+}
+export function renovarSePrecisa() {
+  const p = dadosToken(), agora = Date.now() / 1000;
+  if (localStorage.getItem(PERSIST_KEY) !== "1" || p?.m !== 1 || estaVendoComo()) return null;
+  const vencido = agora > p.exp;
+  if (!vencido && agora - p.iat < 86400) return null;
+  const usado = getToken();
+  const pedido = fetch(`${API}/api/admin/renovar`, { method:"POST", headers: authHeaders(), signal: AbortSignal.timeout?.(6000) })
+    .then(async r => {
+      if (!r.ok) return;
+      const d = await r.json();
+      if (d?.token && getToken() === usado && !estaVendoComo()) saveSession(d.token, d.user, true);
+    }).catch(() => {});
+  return vencido ? pedido : null;
 }
 
 export function logout() {
