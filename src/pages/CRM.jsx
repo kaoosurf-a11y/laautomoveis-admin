@@ -9,6 +9,7 @@ import { VendChip } from "../components/VendChip.jsx";
 import BotaoLigar, { BotaoVerNumero, formatarTel } from "../components/BotaoLigar.jsx";
 import BotaoFotosCarro from "../components/BotaoFotosCarro.jsx";
 import BotaoRepassar from "../components/BotaoRepassar.jsx";
+import MotivoBau from "../components/MotivoBau.jsx";
 import { confirmDialog, alertDialog } from "../components/Dialog.jsx";
 import { useVisivel } from "../lib/useVisivel.js";
 import RedeIcone from "../components/RedeIcone.jsx";
@@ -1102,8 +1103,15 @@ export default function CRM(){
   // (amanhã, 3 dias ou 1 semana). O card só é movido depois da escolha; fechar o aviso cancela.
   const[lembreteVaiPensar,setLembreteVaiPensar]=useState(null);
   const[vendaCarro,setVendaCarro]=useState(null);
+  // 2026-12-01 (Felipe): vendedor diz o motivo antes de mandar pro Baú; fechar o aviso cancela.
+  const[motivoBau,setMotivoBau]=useState(null);
   async function handleMover(id,est,motivo,veiculo_vendido_id,lembrete_dias){
     if(est==="vai_pensar"&&!lembrete_dias){setLembreteVaiPensar({id,motivo});return;}
+    if(est==="bau"&&!motivo&&getRole()==="vendedor"){
+      const lead=Object.values(kanban||{}).flat().find(l=>String(l.id)===String(id));
+      if(lead?.estagio!=="bau")setMotivoBau({id,nome:lead?.nome});
+      return;
+    }
     if(est==="fechado_ganho"&&!motivo){
       const lead=Object.values(kanban||{}).flat().find(l=>String(l.id)===String(id));
       if(lead?.estagio==="fechado_ganho")return;
@@ -1336,6 +1344,8 @@ export default function CRM(){
           </div>
         </div>
       )}
+      {motivoBau&&<MotivoBau nome={motivoBau.nome} onClose={()=>setMotivoBau(null)}
+        onEscolher={async motivo=>{const id=motivoBau.id;await handleMover(id,"bau",motivo);setMotivoBau(null);}}/>}
       {vendaCarro&&<QualCarroComprou lead={vendaCarro} estoque={estoqueCards} onClose={()=>setVendaCarro(null)}
         onFeito={async motivo=>{const id=vendaCarro.id;setVendaCarro(null);
           if(motivo){try{await moverLead(id,"fechado_ganho",motivo);}catch{}}

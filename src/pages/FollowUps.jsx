@@ -5,6 +5,7 @@ import { getRole } from "../auth.js";
 import { LeadPhoneChatwoot } from "../components/ChatwootLink.jsx";
 import { VendChip } from "../components/VendChip.jsx";
 import { alertDialog } from "../components/Dialog.jsx";
+import MotivoBau from "../components/MotivoBau.jsx";
 import { useVisivel } from "../lib/useVisivel.js";
 
 // Ordem das colunas — só preferência visual (mesmo padrão do CRM Kanban em CRM.jsx),
@@ -80,14 +81,17 @@ const DESTINOS=[
 ];
 function ParaOnde({f,onClose,onMovido}){
   const[movendo,setMovendo]=useState(null);
-  async function mover(d){
+  const[pedeMotivo,setPedeMotivo]=useState(false); // 2026-12-01 (Felipe): vendedor diz o motivo do Baú
+  async function mover(d,motivoBau){
+    if(d.key==="bau"&&!motivoBau&&getRole()==="vendedor"){setPedeMotivo(true);return;}
     setMovendo(d.key);
     try{
-      const r=await moverLead(f.lead_id,d.key,"Parou o follow-up pela tela de Follow-ups");
+      const r=await moverLead(f.lead_id,d.key,motivoBau||"Parou o follow-up pela tela de Follow-ups");
       if(r&&r.skipped){await alertDialog("Não deu pra mover esse lead agora. Tente pelo CRM.");setMovendo(null);return;}
       onMovido(f.id);onClose();
     }catch{await alertDialog("Não deu pra mover (talvez esse lead não seja seu). Tente de novo.");setMovendo(null);}
   }
+  if(pedeMotivo)return <MotivoBau nome={f.cliente_nome} onClose={()=>setPedeMotivo(false)} onEscolher={async m=>{await mover(DESTINOS[0],m);setPedeMotivo(false);}}/>;
   return(
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal fu-paraonde" onClick={e=>e.stopPropagation()}>
