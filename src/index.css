@@ -1943,3 +1943,26 @@ a:focus-visible,.nav-item:focus-visible,.bnav-btn:focus-visible,input:focus-visi
 .passkey-nome{font-size:14px;color:var(--fg)}
 .passkey-data{font-size:12px;color:var(--muted);margin-top:2px}
 .passkey-msg{font-size:13px}
+
+/* Menu suspenso de filtro do Dashboard (Felipe 08/12: loja e período dentro de um menu,
+   só admin_master). Mesmo fundo do .seg pra continuar lendo como "recorte", não como aba. */
+.filtro-menu{position:relative}
+.filtro-menu-btn{font-family:inherit;font-size:13px;font-weight:600;color:var(--fg);background:var(--fill);border:none;border-radius:var(--radius);padding:0 12px;min-height:40px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.filtro-menu-btn i{font-size:15px}
+.filtro-menu-btn .filtro-menu-seta{font-size:14px;color:var(--muted);transition:transform .15s}
+.filtro-menu-btn[aria-expanded="true"] .filtro-menu-seta{transform:rotate(180deg)}
+.filtro-menu-btn:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+@media(hover:hover){.filtro-menu-btn:hover{background:var(--hover)}}
+.filtro-menu-lista{position:absolute;top:calc(100% + 6px);right:0;z-index:60;min-width:200px;list-style:none;margin:0;padding:4px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 10px 28px rgba(0,0,0,.18)}
+.filtro-menu-item{width:100%;font-family:inherit;font-size:13px;font-weight:500;color:var(--fg);background:none;border:none;border-radius:8px;padding:0 12px;min-height:40px;display:flex;align-items:center;gap:8px;cursor:pointer;text-align:left}
+.filtro-menu-item span{flex:1}
+.filtro-menu-item.active{background:var(--brand-fill);color:var(--on-brand);font-weight:600}
+.filtro-menu-item:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
+@media(hover:hover){.filtro-menu-item:not(.active):hover{background:var(--hover)}}
+@media(max-width:1023px){
+  .dash-filtros .filtro-menu{flex:1 1 0;min-width:0}
+  .dash-filtros .filtro-menu-btn{width:100%;min-height:44px;justify-content:flex-start}
+  .dash-filtros .filtro-menu-btn span{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis}
+  .dash-filtros .filtro-menu:first-child .filtro-menu-lista{left:0;right:auto}
+  .filtro-menu-item{min-height:44px}
+}

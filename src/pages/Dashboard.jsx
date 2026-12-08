@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { getDashboard, getMetricasDashboard, updateInvestimentoAnuncios, updateMetaVendas } from "../api.js";
 import { getUser } from "../auth.js";
@@ -196,6 +196,11 @@ function TabOportunidades({ data, periodo, onMidiaSaved, onAbrirCrm }) {
         : comValor < resumo.vendas ? `${comValor} de ${resumo.vendas} com valor`
         : `receita: ${fmtR(resumo.receita_total)}`, tom:"" },
   ];
+  // "Todo o período" (Felipe 08/12) não tem período anterior: some o "vs anterior" e a barrinha.
+  if (periodo === "tudo") metrics.forEach(m => {
+    m.compara = null;
+    if (/vs (período )?anterior/.test(m.delta || "")) { m.delta = "desde 30/06/2026"; m.tom = ""; }
+  });
   const lojasNoRanking = [...new Set(vendedores.map(v => v.loja_id).filter(Boolean))].sort((a, b) => a - b);
   // 2026-10-18 (Felipe: "o gráfico deve se ajustar conforme clicam nas métricas"): clicar
   // em Total leads, Vendas ou Conversão troca a medida do gráfico Por vendedor e reordena.
@@ -653,11 +658,62 @@ function isoParaBr(iso) {
   return `${d}/${m}/${y}`;
 }
 
+// 2026-12-08 (Felipe): "Todo o período" começa no primeiro lead do sistema (30/06/2026).
+// Vai pro servidor como período personalizado, sem mudar o backend.
+const INICIO_DADOS = "2026-06-30";
+
+// Menu suspenso de filtro (Felipe 08/12: loja e período cada um dentro de um menu, só no
+// painel dele e da Diana). Botão mostra a escolha atual; a lista abre embaixo.
+function FiltroMenu({ icone, rotulo, valor, opcoes, onEscolher }) {
+  const [aberto, setAberto] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!aberto) return;
+    const fora = e => { if (ref.current && !ref.current.contains(e.target)) setAberto(false); };
+    const esc = e => { if (e.key === "Escape") setAberto(false); };
+    document.addEventListener("mousedown", fora);
+    document.addEventListener("touchstart", fora);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", fora);
+      document.removeEventListener("touchstart", fora);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [aberto]);
+  const atual = opcoes.find(o => o.k === valor);
+  return (
+    <div className="filtro-menu" ref={ref}>
+      <button type="button" className="filtro-menu-btn" aria-haspopup="listbox" aria-expanded={aberto}
+        aria-label={`${rotulo}: ${atual?.l || ""}`} onClick={() => setAberto(a => !a)}>
+        <i className={`ti ${icone}`}/>
+        <span>{atual?.l || rotulo}</span>
+        <i className="ti ti-chevron-down filtro-menu-seta"/>
+      </button>
+      {aberto && (
+        <ul className="filtro-menu-lista" role="listbox" aria-label={rotulo}>
+          {opcoes.map(o => (
+            <li key={String(o.k)}>
+              <button type="button" role="option" aria-selected={o.k === valor}
+                className={`filtro-menu-item ${o.k === valor ? "active" : ""}`}
+                onClick={() => { setAberto(false); onEscolher(o.k); }}>
+                <span>{o.l}</span>
+                {o.k === valor && <i className="ti ti-check filtro-menu-ok"/>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /* ─── componente principal ─── */
 export default function Dashboard() {
   const [data, setData]     = useState(null);
   const [loading, setLoading] = useState(true);
-  const [periodo, setPeriodo] = useState("mes");
+  // Felipe 08/12: no painel dele e da Diana (admin_master) abre em todas as lojas e todo o
+  // período. Gerente continua abrindo em "Este mês".
+  const [periodo, setPeriodo] = useState(() => getUser()?.role === "admin_master" ? "tudo" : "mes");
   const [lojaFiltro, setLojaFiltro] = useState(null); // null=Todas | 1 | 2 (só admin_master)
   const [aba, setAba]       = useState("oportunidades");
   const [erro, setErro]     = useState(null);
@@ -682,13 +738,17 @@ export default function Dashboard() {
   const [seletorAberto, setSeletorAberto] = useState(false);
   const chavePeriodo = periodo==="personalizado" ? `personalizado:${customDesde}:${customAte}` : periodo;
   const chaveLoja = lojaFiltro ?? "todas";
+  // "tudo" só existe na tela: pro servidor vira personalizado desde o primeiro lead.
+  const pApi = periodo === "tudo" ? "personalizado" : periodo;
+  const desdeApi = periodo === "tudo" ? INICIO_DADOS : customDesde;
+  const ateApi = periodo === "tudo" ? "" : customAte;
   const isAdminMaster = user?.role === "admin_master";
 
   useEffect(() => {
     if (periodo==="personalizado" && !customDesde) return; // aguarda o usuário aplicar
     setLoading(true);
     setErro(null);
-    getDashboard(periodo, customDesde, customAte, lojaFiltro).then(d => {
+    getDashboard(pApi, desdeApi, ateApi, lojaFiltro).then(d => {
       setData(d);
       setLoading(false);
     }).catch(() => {
@@ -708,12 +768,12 @@ export default function Dashboard() {
   const [metricasPeriodo, setMetricasPeriodo] = useState(null);
   function carregarMetricas(){
     setLoadingMetricas(true);setErroMetricas(null);
-    getMetricasDashboard(periodo,24,customDesde,customAte,lojaFiltro).then(d=>{setMetricas(d);setMetricasPeriodo(`${chavePeriodo}|${chaveLoja}`);setLoadingMetricas(false);})
+    getMetricasDashboard(pApi,24,desdeApi,ateApi,lojaFiltro).then(d=>{setMetricas(d);setMetricasPeriodo(`${chavePeriodo}|${chaveLoja}`);setLoadingMetricas(false);})
       .catch(()=>{setErroMetricas("Erro ao carregar métricas. Tente novamente.");setLoadingMetricas(false);});
   }
   function recarregarDashboard(){
     setLoading(true); setErro(null);
-    getDashboard(periodo, customDesde, customAte, lojaFiltro).then(d => {
+    getDashboard(pApi, desdeApi, ateApi, lojaFiltro).then(d => {
       setData(d); setLoading(false);
     }).catch(() => { setErro("Erro ao carregar dados. Tente novamente."); setLoading(false); });
   }
@@ -794,16 +854,25 @@ export default function Dashboard() {
         {/* 2026-10-07 (Felipe: menos espaço em branco): loja e período na mesma linha do
             título; as abas descem pra linha do recorte. Só mudou a posição dos controles. */}
         <div className="dash-filtros">
-        {isAdminMaster && (
-          <div className="seg" role="group" aria-label="Loja">
-            {[{id:null,l:"Todas as lojas"},{id:1,l:"Curitibanos"},{id:2,l:"Campos Novos"}].map(o=>(
-              <button key={String(o.id)} type="button" className={`seg-btn ${lojaFiltro===o.id?"active":""}`} aria-pressed={lojaFiltro===o.id}
-                onClick={()=>setLojaFiltro(o.id)}>
-                {o.l}
-              </button>
-            ))}
-          </div>
-        )}
+        {isAdminMaster ? (
+          <>
+            <FiltroMenu icone="ti-building-store" rotulo="Loja" valor={lojaFiltro}
+              opcoes={[{k:null,l:"Todas as lojas"},{k:1,l:"Curitibanos"},{k:2,l:"Campos Novos"}]}
+              onEscolher={setLojaFiltro}/>
+            <FiltroMenu icone="ti-calendar" rotulo="Período"
+              valor={periodo==="personalizado" ? "datas" : periodo}
+              opcoes={[
+                {k:"tudo",l:"Todo o período"},
+                {k:"hoje",l:"Hoje"},
+                {k:"semana",l:"7 dias"},
+                {k:"mes",l:"Este mês"},
+                {k:"vendedor",l:"Fecha dia 5"},
+                {k:"trimestre",l:"90 dias"},
+                {k:"datas",l:periodo==="personalizado" && customDesde ? `${isoParaBr(customDesde).slice(0,5)} a ${customAte ? isoParaBr(customAte).slice(0,5) : "hoje"}` : "Escolher datas"},
+              ]}
+              onEscolher={k=>{ if(k==="datas"){ setSeletorAberto(true); } else { setPeriodo(k); setSeletorAberto(false); } }}/>
+          </>
+        ) : (
         <div className="seg" role="group" aria-label="Período">
           {[{k:"hoje",l:"Hoje"},{k:"semana",l:"7 dias"},{k:"mes",l:"Este mês"},{k:"vendedor",l:"Fecha dia 5"},{k:"trimestre",l:"90 dias"}].map(p=>(
             <button key={p.k} type="button" className={`seg-btn ${periodo===p.k?"active":""}`} aria-pressed={periodo===p.k}
@@ -816,6 +885,7 @@ export default function Dashboard() {
             <i className="ti ti-calendar"/> Datas
           </button>
         </div>
+        )}
         </div>
       </div>
 
@@ -890,7 +960,7 @@ export default function Dashboard() {
             {diaMes(data.periodo.desde)===diaMes(data.periodo.ate) ? diaMes(data.periodo.desde) : `${diaMes(data.periodo.desde)} a ${diaMes(data.periodo.ate)}`}
             {data.periodo.fecha_em ? ` (mês do vendedor, fecha ${diaMes(data.periodo.fecha_em)})` : ""}
             {lojaEscopo ? `, ${lojaEscopo}` : ""}
-            {aba==="oportunidades" && data.periodo.anterior_desde ? `. Comparado com ${diaMes(data.periodo.anterior_desde)} a ${diaMes(data.periodo.anterior_ate)}.` : ""}
+            {aba==="oportunidades" && periodo!=="tudo" && data.periodo.anterior_desde ? `. Comparado com ${diaMes(data.periodo.anterior_desde)} a ${diaMes(data.periodo.anterior_ate)}.` : ""}
           </div>
         )}
       </div>
