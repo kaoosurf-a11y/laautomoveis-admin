@@ -190,6 +190,7 @@ export default function Veiculos() {
   // lista fica no topo mesmo depois que a linha do carro some da lixeira.
   const [semCliente, setSemCliente] = useState([]);
   const [vincular, setVincular] = useState(null);
+  const [semClienteAberto, setSemClienteAberto] = useState(false);
   const [vincularLead, setVincularLead] = useState(null);
   const [vinculando, setVinculando] = useState(false);
   function abrirVincular(venda) { setVincularLead(null); setVincular(venda); }
@@ -459,11 +460,16 @@ export default function Veiculos() {
       </div>
 
       {semCliente.length > 0 && (
-        <div className="card" style={{marginBottom:16,padding:"14px 16px",border:"1px solid var(--warning)",background:"var(--warning-soft)"}}>
-          <div style={{fontWeight:700,color:"var(--fg)",marginBottom:8,display:"flex",alignItems:"center",gap:6}}>
-            <i className="ti ti-link" style={{color:"var(--warning)"}}/> {semCliente.length === 1 ? "1 venda sem cliente vinculado" : `${semCliente.length} vendas sem cliente vinculado`}
-          </div>
-          {semCliente.map(x => (
+        // Felipe 08/12: a lista ocupava a tela inteira; agora fica recolhida e abre no clique.
+        <div className="card" style={{marginBottom:16,padding:"0 16px",border:"1px solid var(--warning)",background:"var(--warning-soft)"}}>
+          <button type="button" aria-expanded={semClienteAberto} onClick={() => setSemClienteAberto(a => !a)}
+            style={{width:"100%",minHeight:48,background:"none",border:"none",padding:0,cursor:"pointer",fontFamily:"inherit",fontSize:14,fontWeight:700,color:"var(--fg)",display:"flex",alignItems:"center",gap:6,textAlign:"left"}}>
+            <i className="ti ti-link" style={{color:"var(--warning)"}}/>
+            <span style={{flex:1}}>{semCliente.length === 1 ? "1 venda sem cliente vinculado" : `${semCliente.length} vendas sem cliente vinculado`}</span>
+            <span style={{fontSize:12,fontWeight:600,color:"var(--muted)"}}>{semClienteAberto ? "Fechar" : "Ver"}</span>
+            <i className="ti ti-chevron-down" style={{color:"var(--muted)",transition:"transform .15s",transform:semClienteAberto?"rotate(180deg)":"none"}}/>
+          </button>
+          {semClienteAberto && <div style={{paddingBottom:8}}>{semCliente.map(x => (
             <div key={x.id} style={{display:"flex",alignItems:"center",gap:10,padding:"6px 0",borderTop:"1px solid var(--border)",flexWrap:"wrap"}}>
               <div style={{flex:1,minWidth:180,fontSize:14,color:"var(--fg)"}}>
                 <strong>{x.marca} {x.modelo}{x.ano ? " " + x.ano : ""}</strong>
@@ -473,7 +479,7 @@ export default function Veiculos() {
                 <i className="ti ti-link"/> Vincular
               </button>
             </div>
-          ))}
+          ))}</div>}
         </div>
       )}
 
