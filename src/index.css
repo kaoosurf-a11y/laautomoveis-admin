@@ -1966,3 +1966,12 @@ a:focus-visible,.nav-item:focus-visible,.bnav-btn:focus-visible,input:focus-visi
   .dash-filtros .filtro-menu:first-child .filtro-menu-lista{left:0;right:auto}
   .filtro-menu-item{min-height:44px}
 }
+
+/* 2026-12-09 (Felipe): resultado da busca do CRM em grade, tudo no começo da tela */
+.crm-busca-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;align-content:start;padding-bottom:16px}
+.crm-busca-grid>.empty-state{grid-column:1/-1}
+.crm-busca-item{display:flex;flex-direction:column;gap:6px;min-width:0}
+.crm-busca-col{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.crm-busca-dot{width:8px;height:8px;border-radius:50%;background:var(--cor,var(--muted));flex-shrink:0}
+.crm-busca-item>.kanban-card{flex:1}
+@media(max-width:640px){.crm-busca-grid{grid-template-columns:1fr}}

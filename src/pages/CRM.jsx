@@ -159,9 +159,22 @@ function leadBate(l,busca){
   if(!busca)return true;
   const q=semAcento(busca.trim());
   if(!q)return true;
-  return semAcento(l.nome).includes(q)
-    || semAcento(l.veiculo_interesse).includes(q)
-    || (l.telefone||"").includes(busca.replace(/\D/g,"")||busca);
+  if(semAcento(l.nome).includes(q)||semAcento(l.veiculo_interesse).includes(q))return true;
+  // 2026-12-09 (Felipe): busca por telefone. O banco guarda quase tudo como 55+DDD+8 dígitos
+  // (sem o 9 do celular) e alguns com máscara "(49) 9...". Compara só dígitos e, no número
+  // completo digitado, ignora o 55 e o 9 extra, pra "(49) 98858-9357" achar "554988589357".
+  const dq=busca.replace(/\D/g,"");
+  if(dq.length<3)return false;
+  const dt=String(l.telefone||"").replace(/\D/g,"");
+  if(!dt)return false;
+  return dt.includes(dq)||telCurto(dt).includes(telCurto(dq));
+}
+// Número sem 55 e sem o 9 do celular (DDD+8). Partes curtas ficam como estão.
+function telCurto(d){
+  if(d.length>=12&&d.startsWith("55"))d=d.slice(2);
+  if(d.length===11&&d[2]==="9")d=d.slice(0,2)+d.slice(3);
+  else if(d.length===9&&d[0]==="9")d=d.slice(1);
+  return d;
 }
 function colunaVisual(estagios,estagioReal){
   return estagios.find(e=>e.key===estagioReal || e.estagiosDb?.includes(estagioReal));
@@ -1197,6 +1210,63 @@ export default function CRM(){
   }
 
   if(erro)return <div className="empty-state"><i className="ti ti-alert-triangle"/><p>{erro}</p></div>;
+  // 2026-12-09 (Felipe): card num lugar só, usado no quadro e na grade da busca.
+  function cardDoLead(lead,preco,arrastavel){
+    return(
+    <div
+      key={lead.id}
+      className="kanban-card kc"
+      draggable={!readOnly&&arrastavel}
+      onDragStart={readOnly?undefined:e=>onCardDragStart(e,lead)}
+      onDragEnd={readOnly?undefined:pararAutoScroll}
+      onClick={()=>setLeadSel(lead)}
+      style={{cursor:readOnly||!arrastavel?"pointer":"grab"}}
+    >
+      <div className="kc-av">
+        <FotoLead lead={lead}/>
+      </div>
+      <div className="kc-main">
+        <div className="kc-top"><span>{lead.nome}</span><span className="kc-top-r"><RedeIcone lead={lead}/><time>{diaMesCurto(lead.criado_em)}</time></span></div>
+        <div className="kc-car">{lead.veiculo_interesse||"Sem carro definido"}</div>
+      </div>
+      {/* 2026-11-10 (Felipe): card padronizado. Cada informacao tem linha e lugar fixos; sem o dado, o espaco fica em branco. */}
+      <div className="kc-meta">
+        <span className="kc-slot kc-s-preco">{preco&&<span className="kc-price" title={preco.desde?"Há mais de um veículo desse modelo no estoque: este é o menor preço":undefined}>{preco.desde?"desde ":""}{fmtR0(preco.valor)}</span>}</span>
+        <span className="kc-slot kc-s-q"><Qualif n={lead.nota_qualificacao} c={lead.classificacao_qualificacao}/></span>
+      </div>
+      <div className="kc-meta">
+        <span className="kc-slot kc-s-temp">{lead.temperatura==="quente"?<span className="kc-tag hot">Quente</span>:lead.temperatura==="morno"?<span className="kc-tag">Morno</span>:null}</span>
+        <span className="kc-slot kc-s-troca">{lead.troca&&<span className="kc-tag">Troca</span>}</span>
+        {/* 2026-11-12 (Felipe): lead antigo que voltou a falar nos últimos 30 dias (depois de 7 dias calado), separado de lead novo. */}
+        <span className="kc-slot kc-s-volta">{lead.voltou_em&&<span className="kc-tag volta" title={`Lead antigo que voltou a falar em ${diaMesCurto(lead.voltou_em)}, ${lead.voltou_via_followup?"depois de um follow-up da IA":"sem follow-up da IA antes"}`}>Voltou</span>}</span>
+        <span className="kc-slot kc-s-vip">{lead.codigo_vip!=null&&<span className="kc-tag vip">VIP #{lead.codigo_vip}</span>}</span>
+      </div>
+      <div className="kc-linha" style={{color:"var(--info)"}}
+        title={lead.sugestao_estagio&&lead.sugestao_estagio!==lead.estagio?`IA sugeriu mover pra "${SUGESTAO_LABEL[lead.sugestao_estagio]||lead.sugestao_estagio}" — move sozinha em 24 horas úteis se ninguém mexer nesse card antes disso`:undefined}>
+        {lead.sugestao_estagio&&lead.sugestao_estagio!==lead.estagio&&<><i className="ti ti-bulb"/><span className="kc-txt">Sugestão: {SUGESTAO_LABEL[lead.sugestao_estagio]||lead.sugestao_estagio} (há {tempoDesde(lead.sugestao_estagio_em)})</span></>}
+      </div>
+      <div className="kc-linha" style={{color:lead.followup_tipo&&followupAtrasado(lead)?"var(--danger)":"var(--warning)"}}>
+        {lead.followup_tipo&&<>
+          <i className="ti ti-bell"/><span className="kc-txt">{FOLLOWUP_LABEL[lead.followup_tipo]}</span>
+          {followupSemContato(lead)&&<i className="ti ti-phone-off" style={{color:"var(--danger)"}} title="Sem telefone — follow-up manual"/>}
+          <span className="kc-dir"><StatusFollowup lead={lead}/></span>
+        </>}
+      </div>
+      <InfoFollowup lead={lead}/>
+      <div className="kc-foot">
+        <span className="kc-slot kc-s-resp"><Resp r={lead.responsavel_atual}/></span>
+        <span className="kc-slot kc-s-vend"><VendChip nome={lead.vendedor_nome} ini={lead.vendedor_iniciais}/></span>
+        <span className="kc-slot kc-s-tempo kc-tempo" title="Tempo desde a última mudança no lead"><i className="ti ti-clock"/> {tempoDesde(lead.atualizado_em)}</span>
+        <span className="kc-slot kc-s-ag">{lead.agendamento_ia_status&&(lead.agendamento_ia_status==="solicitado"||lead.agendamento_ia_status==="em_andamento")&&
+          <i className="ti ti-calendar-time" style={{fontSize:13,color:"var(--info)"}} title="Lara tentando agendar"/>}</span>
+        <span className="kc-dir">
+          <LeadPhoneChatwoot lead={lead} compact onClick={e=>e.stopPropagation()}/>
+        </span>
+      </div>
+    </div>
+    );
+  }
+
   if(loading)return <div className="empty-state"><i className="ti ti-loader" style={{animation:"spin 1s linear infinite"}}/><p>Carregando...</p></div>;
 
   return(
@@ -1225,6 +1295,20 @@ export default function CRM(){
       só faltava não trocar de componente no mobile. Drag nativo HTML5 (arrastar card/
       coluna) segue exatamente igual ao desktop — mesma ressalva de suporte a touch que
       já existia antes dessa mudança, não é regressão nova. */}
+      {/* 2026-12-09 (Felipe): com busca, todos os cards achados aparecem juntos logo no começo
+          (grade, sem rolar pro lado), cada um com o nome da coluna em cima. Apagou a busca,
+          volta o quadro normal. */}
+      {busca.trim()?(
+        <div className="crm-busca-grid">
+          {filtrados.length===0&&<div className="empty-state"><p>Nenhum lead encontrado</p></div>}
+          {estagiosKanban.flatMap(est=>leadsDaColuna(est,kanban).filter(l=>leadBate(l,busca)).map(l=>(
+            <div key={l.id} className="crm-busca-item" style={{"--cor":est.cor}}>
+              <div className="crm-busca-col"><span className="crm-busca-dot"/>{est.label}</div>
+              {cardDoLead(l,precoDoLead(l,indiceEstoque),false)}
+            </div>
+          )))}
+        </div>
+      ):(
         <div
           className="kanban-board" ref={boardRef}
           onMouseDown={onBoardMouseDown} onMouseMove={onBoardMouseMove}
@@ -1264,66 +1348,13 @@ export default function CRM(){
                   onDrop={readOnly?undefined:e=>onColDrop(e,est.key)}
                 >
                   {leads.length===0&&<div style={{textAlign:"center",color:"var(--muted)",fontSize:12,padding:"12px 0"}}>—</div>}
-                  {leads.map((lead,li)=>{
-                    const preco=precos[li];
-                    return(
-                    <div
-                      key={lead.id}
-                      className="kanban-card kc"
-                      draggable={!readOnly}
-                      onDragStart={readOnly?undefined:e=>onCardDragStart(e,lead)}
-                      onDragEnd={readOnly?undefined:pararAutoScroll}
-                      onClick={()=>setLeadSel(lead)}
-                      style={{cursor:readOnly?"pointer":"grab"}}
-                    >
-                      <div className="kc-av">
-                        <FotoLead lead={lead}/>
-                      </div>
-                      <div className="kc-main">
-                        <div className="kc-top"><span>{lead.nome}</span><span className="kc-top-r"><RedeIcone lead={lead}/><time>{diaMesCurto(lead.criado_em)}</time></span></div>
-                        <div className="kc-car">{lead.veiculo_interesse||"Sem carro definido"}</div>
-                      </div>
-                      {/* 2026-11-10 (Felipe): card padronizado. Cada informacao tem linha e lugar fixos; sem o dado, o espaco fica em branco. */}
-                      <div className="kc-meta">
-                        <span className="kc-slot kc-s-preco">{preco&&<span className="kc-price" title={preco.desde?"Há mais de um veículo desse modelo no estoque: este é o menor preço":undefined}>{preco.desde?"desde ":""}{fmtR0(preco.valor)}</span>}</span>
-                        <span className="kc-slot kc-s-q"><Qualif n={lead.nota_qualificacao} c={lead.classificacao_qualificacao}/></span>
-                      </div>
-                      <div className="kc-meta">
-                        <span className="kc-slot kc-s-temp">{lead.temperatura==="quente"?<span className="kc-tag hot">Quente</span>:lead.temperatura==="morno"?<span className="kc-tag">Morno</span>:null}</span>
-                        <span className="kc-slot kc-s-troca">{lead.troca&&<span className="kc-tag">Troca</span>}</span>
-                        {/* 2026-11-12 (Felipe): lead antigo que voltou a falar nos últimos 30 dias (depois de 7 dias calado), separado de lead novo. */}
-                        <span className="kc-slot kc-s-volta">{lead.voltou_em&&<span className="kc-tag volta" title={`Lead antigo que voltou a falar em ${diaMesCurto(lead.voltou_em)}, ${lead.voltou_via_followup?"depois de um follow-up da IA":"sem follow-up da IA antes"}`}>Voltou</span>}</span>
-                        <span className="kc-slot kc-s-vip">{lead.codigo_vip!=null&&<span className="kc-tag vip">VIP #{lead.codigo_vip}</span>}</span>
-                      </div>
-                      <div className="kc-linha" style={{color:"var(--info)"}}
-                        title={lead.sugestao_estagio&&lead.sugestao_estagio!==lead.estagio?`IA sugeriu mover pra "${SUGESTAO_LABEL[lead.sugestao_estagio]||lead.sugestao_estagio}" — move sozinha em 24 horas úteis se ninguém mexer nesse card antes disso`:undefined}>
-                        {lead.sugestao_estagio&&lead.sugestao_estagio!==lead.estagio&&<><i className="ti ti-bulb"/><span className="kc-txt">Sugestão: {SUGESTAO_LABEL[lead.sugestao_estagio]||lead.sugestao_estagio} (há {tempoDesde(lead.sugestao_estagio_em)})</span></>}
-                      </div>
-                      <div className="kc-linha" style={{color:lead.followup_tipo&&followupAtrasado(lead)?"var(--danger)":"var(--warning)"}}>
-                        {lead.followup_tipo&&<>
-                          <i className="ti ti-bell"/><span className="kc-txt">{FOLLOWUP_LABEL[lead.followup_tipo]}</span>
-                          {followupSemContato(lead)&&<i className="ti ti-phone-off" style={{color:"var(--danger)"}} title="Sem telefone — follow-up manual"/>}
-                          <span className="kc-dir"><StatusFollowup lead={lead}/></span>
-                        </>}
-                      </div>
-                      <InfoFollowup lead={lead}/>
-                      <div className="kc-foot">
-                        <span className="kc-slot kc-s-resp"><Resp r={lead.responsavel_atual}/></span>
-                        <span className="kc-slot kc-s-vend"><VendChip nome={lead.vendedor_nome} ini={lead.vendedor_iniciais}/></span>
-                        <span className="kc-slot kc-s-tempo kc-tempo" title="Tempo desde a última mudança no lead"><i className="ti ti-clock"/> {tempoDesde(lead.atualizado_em)}</span>
-                        <span className="kc-slot kc-s-ag">{lead.agendamento_ia_status&&(lead.agendamento_ia_status==="solicitado"||lead.agendamento_ia_status==="em_andamento")&&
-                          <i className="ti ti-calendar-time" style={{fontSize:13,color:"var(--info)"}} title="Lara tentando agendar"/>}</span>
-                        <span className="kc-dir">
-                          <LeadPhoneChatwoot lead={lead} compact onClick={e=>e.stopPropagation()}/>
-                        </span>
-                      </div>
-                    </div>
-                  );})}
+                  {leads.map((lead,li)=>cardDoLead(lead,precos[li],true))}
                 </div>
               </div>
             );
           })}
         </div>
+      )}
 
       {leadSel&&<LeadModal lead={leadSel} onClose={()=>setLeadSel(null)} onMover={(id,est,motivo,veiculoVendidoId)=>{handleMover(id,est,motivo,veiculoVendidoId);setLeadSel(null);}} onAtualizado={()=>load(true)} readOnly={readOnly} estagios={estagiosKanban} role={role}/>}
       {lembreteVaiPensar&&(
