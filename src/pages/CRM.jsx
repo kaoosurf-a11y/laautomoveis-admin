@@ -169,6 +169,25 @@ function leadBate(l,busca){
   if(!dt)return false;
   return dt.includes(dq)||telCurto(dt).includes(telCurto(dq));
 }
+// 2026-12-12 (Felipe): na busca, o card mais parecido vem na frente ("lio" trazia 210 Clio antes do
+// cliente lioboi). Nota menor = mais parecido: nome ou telefone igual, palavra inteira do nome, nome que
+// começa assim, outra palavra que começa assim, pedaço do nome ou telefone, e só depois o carro (palavra
+// inteira, começo, pedaço: "gol" põe Gol antes de Golf). Empate: ordem das colunas.
+function notaDaBusca(l,busca){
+  const q=semAcento(busca.trim());
+  if(!q)return 0;
+  const nome=semAcento(l.nome).trim(),carro=semAcento(l.veiculo_interesse);
+  const limpa=t=>" "+t.split(/[^a-z0-9]+/).filter(Boolean).join(" ")+" ";
+  const inteira=t=>limpa(t).includes(limpa(q))&&limpa(q).trim()!=="";
+  const comeca=t=>limpa(q).trim()!==""&&limpa(t).includes(limpa(q).trimEnd());
+  const dq=busca.replace(/\D/g,"");
+  if(nome===q||(dq.length>=8&&telCurto(String(l.telefone||"").replace(/\D/g,""))===telCurto(dq)))return 0;
+  if(inteira(nome))return 1;
+  if(nome.startsWith(q))return 2;
+  if(comeca(nome))return 3;
+  if(leadBate({...l,veiculo_interesse:""},busca))return 4;
+  return inteira(carro)?5:comeca(carro)?6:7;
+}
 // Número sem 55 e sem o 9 do celular (DDD+8). Partes curtas ficam como estão.
 function telCurto(d){
   if(d.length>=12&&d.startsWith("55"))d=d.slice(2);
@@ -1301,12 +1320,13 @@ export default function CRM(){
       {busca.trim()?(
         <div className="crm-busca-grid">
           {filtrados.length===0&&<div className="empty-state"><p>Nenhum lead encontrado</p></div>}
-          {estagiosKanban.flatMap(est=>leadsDaColuna(est,kanban).filter(l=>leadBate(l,busca)).map(l=>(
+          {estagiosKanban.flatMap(est=>leadsDaColuna(est,kanban).filter(l=>leadBate(l,busca)).map(l=>({l,est,nota:notaDaBusca(l,busca)})))
+            .sort((a,b)=>a.nota-b.nota).map(({l,est})=>(
             <div key={l.id} className="crm-busca-item" style={{"--cor":est.cor}}>
               <div className="crm-busca-col"><span className="crm-busca-dot"/>{est.label}</div>
               {cardDoLead(l,precoDoLead(l,indiceEstoque),false)}
             </div>
-          )))}
+          ))}
         </div>
       ):(
         <div
