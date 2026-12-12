@@ -100,9 +100,12 @@ function quando(ts) {
 // de quem pediu ligacao, antes dos novos de hoje (eram 36 de 57 esperando, com 11h de espera media contra 7h dos novos).
 // 2026-12-12 (Felipe: "passou qualquer dado pra consulta é prioridade e não pode ficar esquecido"): quem mandou CPF, nascimento,
 // documento ou fotos da troca vem logo depois de quem pediu ligação, com a etiqueta "mandou dados".
+// 2026-12-12c (Felipe pediu quente que passou dados no topo da Rotina): quente com dados vem antes dos outros com
+// dados e nunca fica escondido no "Ver mais".
+const quenteComDado = (l) => l.passou_dado && l.temperatura === "quente";
 function esperando(v) {
   const hoje = new Set(v.responder_hoje.map(l => l.id));
-  const grupo = (l) => (l.pediu_ligacao ? 0 : l.passou_dado ? 1 : l.situacao === "voltou" ? 2 : hoje.has(l.id) ? 3 : 4);
+  const grupo = (l) => (l.pediu_ligacao ? 0 : quenteComDado(l) ? 1 : l.passou_dado ? 2 : l.situacao === "voltou" ? 3 : hoje.has(l.id) ? 4 : 5);
   const t = (l) => l.espera_min ?? Number.MAX_SAFE_INTEGER;
   return [...v.responder_hoje, ...v.acumulado].sort((a, b) => grupo(a) - grupo(b) || t(a) - t(b)
     || String(b.passado_em || "").localeCompare(String(a.passado_em || "")));
@@ -292,7 +295,7 @@ function Tarefas({ v, inbox, jogo, onAcao, onCelular, parado }) {
       {/* 2026-11-10 (Felipe): vazio some (o topo ja diz "Nenhum cliente esperando"). */}
       {lista.length > 0 && <>
         <h3 className="rot-sec"><span className="rot-dot rot-danger" />Responder agora<span className="rot-num">{lista.length}</span></h3>
-        <Lista itens={lista} render={l => (
+        <Lista itens={lista} limite={Math.max(8, lista.filter(l => l.pediu_ligacao || quenteComDado(l)).length)} render={l => (
           <LinhaCliente key={l.id} l={l} inbox={inbox} sub={subEspera(l)}
             subTom={tomEspera(l.espera_min)} feito={feitoDepois(l)} onAcao={onAcao} celular onCelular={onCelular} />)} />
       </>}
