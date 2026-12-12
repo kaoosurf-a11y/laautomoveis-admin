@@ -36,13 +36,15 @@ async function mostrarNumeroPC(e164, titulo = "Número do cliente") {
 // 2026-11-19d (Felipe: "ligacao com resultado"): depois de ligar, o vendedor dono do lead diz como foi. Atendeu =
 // escolhe a coluna (mesma lista do "Ja atendi pelo meu WhatsApp"), o cartao anda e o cliente sai de Responder agora
 // (5 pontos); nao atendeu = so registra (2 pontos). O toque em Ligar sozinho nao pontua mais.
+// 2026-12-12 (Felipe: "devemos registrar os dois cliques"): sem "Agora nao" e sem fechar tocando fora; so sai escolhendo
+// Atendeu ou Nao atendeu (14 de 24 ligacoes desde 19/11 tinham ficado sem resultado).
 const nomeCurto = (n) => { const p = String(n || "").trim().split(/\s+/)[0] || ""; return /[A-Za-zÀ-ú]/.test(p) ? p : "o cliente"; };
 
-function PerguntaResultado({ nome, onEscolher, onFechar, enviando }) {
+function PerguntaResultado({ nome, onEscolher, enviando }) {
   const [atendeu, setAtendeu] = useState(false);
   return (
-    <div className="modal-overlay" data-dialog onClick={() => !enviando && onFechar()}>
-      <div className="modal" style={{ maxWidth: 400 }} onClick={e => e.stopPropagation()}>
+    <div className="modal-overlay" data-dialog onClick={e => e.stopPropagation()}>
+      <div className="modal" style={{ maxWidth: 400 }}>
         <div className="modal-handle" />
         <div style={{ textAlign: "center", padding: "6px 0 14px" }}>
           <i className="ti ti-phone" style={{ fontSize: 40, color: "var(--accent, #f5c518)", marginBottom: 8, display: "block" }} />
@@ -64,8 +66,8 @@ function PerguntaResultado({ nome, onEscolher, onFechar, enviando }) {
               {enviando ? <span className="spinner" /> : <i className={`ti ${icone}`} />}{label}
             </button>
           ))}
-          <button type="button" className="btn btn-ghost" style={{ color: "var(--muted)" }} disabled={enviando}
-            onClick={() => atendeu ? setAtendeu(false) : onFechar()}>{atendeu ? "Voltar" : "Agora não"}</button>
+          {atendeu && <button type="button" className="btn btn-ghost" style={{ color: "var(--muted)" }} disabled={enviando}
+            onClick={() => setAtendeu(false)}>Voltar</button>}
         </div>
       </div>
     </div>
@@ -114,7 +116,7 @@ export default function BotaoLigar({ leadId, telefone, origem, nome, className =
       <button type="button" className={className} onClick={ligar} disabled={abrindo} title="Ligar pro cliente (fica registrado)">
         {abrindo ? <span className="spinner" /> : <i className="ti ti-phone" />}{children ?? "Ligar"}
       </button>
-      {pergunta && <PerguntaResultado nome={nome} enviando={enviando} onEscolher={escolher} onFechar={() => setPergunta(null)} />}
+      {pergunta && <PerguntaResultado nome={nome} enviando={enviando} onEscolher={escolher} />}
     </>
   );
 }
