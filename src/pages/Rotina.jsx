@@ -98,9 +98,11 @@ function quando(ts) {
 // hoje (mais novo primeiro) e depois o resto do menor tempo de espera pro maior; o esquecido fica no fim.
 // 2026-11-19e (Felipe: destaque de quem voltou): cliente que ja tinha sido atendido e escreveu de novo vem logo depois
 // de quem pediu ligacao, antes dos novos de hoje (eram 36 de 57 esperando, com 11h de espera media contra 7h dos novos).
+// 2026-12-12 (Felipe: "passou qualquer dado pra consulta é prioridade e não pode ficar esquecido"): quem mandou CPF, nascimento,
+// documento ou fotos da troca vem logo depois de quem pediu ligação, com a etiqueta "mandou dados".
 function esperando(v) {
   const hoje = new Set(v.responder_hoje.map(l => l.id));
-  const grupo = (l) => (l.pediu_ligacao ? 0 : l.situacao === "voltou" ? 1 : hoje.has(l.id) ? 2 : 3);
+  const grupo = (l) => (l.pediu_ligacao ? 0 : l.passou_dado ? 1 : l.situacao === "voltou" ? 2 : hoje.has(l.id) ? 3 : 4);
   const t = (l) => l.espera_min ?? Number.MAX_SAFE_INTEGER;
   return [...v.responder_hoje, ...v.acumulado].sort((a, b) => grupo(a) - grupo(b) || t(a) - t(b)
     || String(b.passado_em || "").localeCompare(String(a.passado_em || "")));
@@ -150,6 +152,7 @@ function LinhaCliente({ l, inbox, sub, subTom, feito, onAcao, celular, onCelular
             {nomeLead(l)}
           </span>
           {pedeLigacao && <span className="badge badge-danger">pediu ligação</span>}
+          {l.passou_dado && <span className="badge badge-brand" title="Já mandou dados pra consulta (CPF, nascimento, documento ou fotos da troca)">mandou dados</span>}
           {/* 2026-11-19e (Felipe): etiqueta de quem voltou (ja atendido, escreveu de novo e esta sem resposta). */}
           {l.situacao === "voltou" && <span className="badge badge-warning" title="Você já atendeu, ele escreveu de novo e está sem resposta">voltou</span>}
           {l.temperatura === "quente" && <span className="badge badge-danger">quente</span>}

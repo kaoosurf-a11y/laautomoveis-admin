@@ -1912,7 +1912,7 @@ a:focus-visible,.nav-item:focus-visible,.bnav-btn:focus-visible,input:focus-visi
 .rot-lead-nome{flex-wrap:nowrap}
 .rot-nome-txt{flex:0 0 240px;width:240px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rot-nome-txt .rot-fone{margin-right:4px}
-@media(max-width:600px){.rot-nome-txt{flex:0 0 52%;width:52%}}
+@media(max-width:600px){.rot-nome-txt{flex:0 0 52%;width:52%}.rot-lead-nome{flex-wrap:wrap;row-gap:4px}}
 
 /* 2026-11-23 (Felipe): "Ver numero" na Rotina, pequeno na linha do carro (a fileira de botoes ja esta cheia). */
 .rot-ver-numero{display:inline-flex;align-items:center;gap:4px;margin-top:5px;padding:2px 8px;min-height:24px;border:1px solid var(--brand-line);
